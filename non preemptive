@@ -1,0 +1,100 @@
+#include <stdio.h>
+#include <stdlib.h>
+
+struct Process {
+    char pid[3];
+    int at, bt, pr, wt, tat, ct;
+};
+
+// Function to sort processes by arrival time
+int compareArrival(const void *a, const void *b) {
+    return ((struct Process*)a)->at - ((struct Process*)b)->at;
+}
+
+// Function to sort ready processes by priority (higher value = higher priority)
+int comparePriority(const void *a, const void *b) {
+    return ((struct Process*)b)->pr - ((struct Process*)a)->pr;
+}
+
+void calculateTimes(struct Process p[], int n) {
+    qsort(p, n, sizeof(struct Process), compareArrival);
+
+    int completed = 0;
+    int currentTime = 0;
+    int *readyQueueIndices = (int*)malloc(n * sizeof(int));
+    int readyCount = 0;
+    int *completedFlags = (int*)calloc(n, sizeof(int));
+    float totalWT = 0, totalTAT = 0;
+
+    while (completed < n) {
+        // Add newly arrived processes to the ready queue
+        for (int i = 0; i < n; i++) {
+            if (!completedFlags[i] && p[i].at <= currentTime) {
+                int found = 0;
+                for(int j = 0; j < readyCount; j++) {
+                    if(readyQueueIndices[j] == i) {
+                        found = 1;
+                        break;
+                    }
+                }
+                if(!found) {
+                    readyQueueIndices[readyCount++] = i;
+                }
+            }
+        }
+
+        if (readyCount == 0) {
+            currentTime++;
+            continue;
+        }
+
+        // Sort ready processes by priority
+        struct Process tempReady[readyCount];
+        for(int i = 0; i < readyCount; i++) {
+            tempReady[i] = p[readyQueueIndices[i]];
+        }
+        qsort(tempReady, readyCount, sizeof(struct Process), comparePriority);
+        
+        // Find the index of the selected process in the original array
+        int bestProcessIndex = -1;
+        for(int i = 0; i < n; i++) {
+            if(strcmp(p[i].pid, tempReady[0].pid) == 0) {
+                bestProcessIndex = i;
+                break;
+            }
+        }
+
+        // Execute the process
+        currentTime += p[bestProcessIndex].bt;
+        p[bestProcessIndex].ct = currentTime;
+        p[bestProcessIndex].tat = p[bestProcessIndex].ct - p[bestProcessIndex].at;
+        p[bestProcessIndex].wt = p[bestProcessIndex].tat - p[bestProcessIndex].bt;
+        totalWT += p[bestProcessIndex].wt;
+        totalTAT += p[bestProcessIndex].tat;
+        completedFlags[bestProcessIndex] = 1;
+        completed++;
+
+        // Remove the executed process from the ready queue
+        int newReadyCount = 0;
+        for(int i = 0; i < readyCount; i++) {
+            if(readyQueueIndices[i] != bestProcessIndex) {
+                readyQueueIndices[newReadyCount++] = readyQueueIndices[i];
+            }
+        }
+        readyCount = newReadyCount;
+    }
+
+    printf("Waiting Time:\n");
+    for (int i = 0; i < n; i++) {
+        printf("%s %d\n", p[i].pid, p[i].wt);
+    }
+    printf("Turnaround Time:\n");
+    for (int i = 0; i < n; i++) {
+        printf("%s %d\n", p[i].pid, p[i].tat);
+    }
+    printf("Average Waiting Time: %.2f\n", totalWT / n);
+    printf("Average Turnaround Time: %.2f\n", totalTAT / n);
+
+    free(readyQueueIndices);
+    free(completedFlags);
+}
